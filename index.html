@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>أنا فين؟ - مملكة الحديد | Hala Chemistry WebAR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+        "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+      }
+    }
+  </script>
+  <style>
+    :root { --glass: rgba(10,16,30,.76); --line: rgba(255,255,255,.16); --amber: #f59e0b; --cyan: #38bdf8; --emerald: #10b981; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #05080f; color: #f8fafc; font-family: 'Cairo', sans-serif; }
+    #ar-container { position: fixed; inset: 0; width: 100vw; height: 100vh; overflow: hidden; }
+    .hud-top { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px; background: rgba(8,13,24,.72); backdrop-filter: blur(14px); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(0,0,0,.45); white-space: nowrap; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+    .dot.found { background: var(--emerald); box-shadow: 0 0 14px var(--emerald); }
+    .brand { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .07em; direction: ltr; color: #e2e8f0; }
+    .chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(245,158,11,.16); color: #fde68a; border: 1px solid rgba(245,158,11,.35); }
+    .hud-btn { border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.1); color: #fff; font-family: inherit; font-size: 11px; padding: 3px 10px; border-radius: 999px; cursor: pointer; }
+    #reticle { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; transition: opacity .35s ease; }
+    #reticle.hidden { opacity: 0; }
+    .frame { width: min(76vw, 390px); aspect-ratio: 1.414 / 1; border-radius: 18px; border: 2px dashed rgba(245,158,11,.6); box-shadow: 0 0 0 9999px rgba(3,7,15,.36); }
+    .ret-label { margin-top: 14px; padding: 6px 14px; border-radius: 999px; background: rgba(10,16,30,.8); border: 1px solid var(--line); font-size: 13px; }
+    .dock { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; gap: 8px; padding: 6px; border-radius: 18px; background: rgba(8,13,24,.78); backdrop-filter: blur(16px); border: 1px solid var(--line); max-width: calc(100vw - 24px); overflow-x: auto; }
+    .pill { border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: #e2e8f0; font-family: inherit; font-size: 12px; font-weight: 700; padding: 7px 12px; border-radius: 12px; cursor: pointer; white-space: nowrap; }
+    .pill.active { background: rgba(245,158,11,.24); border-color: rgba(245,158,11,.65); color: #fef3c7; }
+    #card { position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%) translateY(20px); width: min(94vw, 560px); max-height: 58vh; overflow-y: auto; z-index: 40; padding: 18px 20px; border-radius: 22px; background: var(--glass); backdrop-filter: blur(22px); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0,0,0,.65); opacity: 0; pointer-events: none; transition: .25s ease; }
+    #card.open { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+    .card-h { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid rgba(255,255,255,.12); padding-bottom: 10px; margin-bottom: 12px; }
+    .card-t { margin: 0; font-size: 18px; font-weight: 800; color: #fef3c7; }
+    .card-s { font-size: 12px; color: var(--cyan); }
+    .eq { background: rgba(2,6,23,.68); border: 1px solid rgba(56,189,248,.28); border-radius: 14px; padding: 10px 12px; font-size: 13px; line-height: 1.8; margin-bottom: 10px; }
+    .alal { background: rgba(245,158,11,.13); border-right: 4px solid var(--amber); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.7; color: #fde68a; margin-bottom: 12px; }
+    .act { border: 1px solid rgba(255,255,255,.22); background: linear-gradient(135deg, rgba(245,158,11,.35), rgba(56,189,248,.25)); color: #fff; font-family: inherit; font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 12px; cursor: pointer; }
+    #banner { position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 35; background: rgba(127,29,29,.88); border: 1px solid rgba(248,113,113,.45); color: #fee2e2; padding: 8px 14px; border-radius: 12px; font-size: 12px; display: none; }
+  </style>
+</head>
+<body>
+  <div id="ar-container"></div>
+  <div class="hud-top">
+    <span id="dot" class="dot"></span>
+    <span class="brand">DR. KEROLUS EDWAR • HALA CHEMISTRY • AR LIVE</span>
+    <span id="badge" class="chip">جاري المسح</span>
+    <button id="demo-btn" class="hud-btn">تثبيت الورقة</button>
+  </div>
+  <div id="banner"></div>
+  <div id="reticle"><div class="frame"></div><div class="ret-label">وجّه الكاميرا نحو ورقة «أنا فين؟ - مملكة الحديد» لتفعيل المحطات الأربع</div></div>
+  <div class="dock">
+    <button class="pill" data-station="furnaces">1. الفرن العالي ومدركس</button>
+    <button class="pill" data-station="hydroxides">2. الهيدروكسيدات والقواعد</button>
+    <button class="pill" data-station="salts">3. أملاح الحديد II & III</button>
+    <button class="pill" data-station="oxides">4. أكاسيد الحديد والمغناطيس</button>
+  </div>
+  <aside id="card" role="dialog" aria-live="polite">
+    <div class="card-h"><div><h2 id="c-title" class="card-t"></h2><div id="c-sub" class="card-s"></div></div><button id="c-close" class="hud-btn">✕</button></div>
+    <div id="c-eq" class="eq"></div>
+    <div id="c-alal" class="alal"></div>
+    <div id="c-actions"></div>
+  </aside>
+  <script type="module">
+    import * as THREE from 'three';
+    import { MindARThree } from 'mindar-image-three';
+
+    const STATIONS = {
+      furnaces: {
+        title: 'الحديد النقي (Fe) وأفران الاختزال',
+        sub: 'العمود الأيسر • الفرن العالي (Blast) وفرن مدركس (Midrex)',
+        eq: '<div><strong>الفرن العالي (CO):</strong> Fe₂O₃ + 3CO → 2Fe + 3CO₂ (&gt;700°C)</div><div><strong>مدركس (غاز مائي):</strong> Fe₂O₃ + 3CO + 3H₂ → 2Fe + 3CO₂ + 3H₂O</div><div><strong>الهواء والماء:</strong> 3Fe + 4H₂O (بخار 500°C) → Fe₃O₄ + 4H₂ | إناء مغلق → FeO</div><div><strong>اللافلزات والأحماض:</strong> Cl₂ → FeCl₃ | S → FeS | HCl/H₂SO₄ مخفف → ملح II + H₂ | H₂SO₄ مركز ساخن → خليط + SO₂</div>',
+        alal: 'علل: توقف تفاعل الحديد مع HNO₃ المركز البارد؟ بسبب ظاهرة الخمول الكيميائي (Passivity) لتكوّن طبقة أكسيد غير مسامية؛ وتُزال بالحك أو HCl المخفف.',
+        actionLabel: 'تشغيل التدرج الحراري (230°C → &gt;700°C)', actionType: 'heatFurnace'
+      },
+      hydroxides: {
+        title: 'هيدروكسيد الحديد والقواعد الذهبية',
+        sub: 'العمود الأوسط-الأيسر • تسخين Fe(OH)₂ و Fe(OH)₃ (&gt;200°C)',
+        eq: '<div><strong>Fe(OH)₃:</strong> 2Fe(OH)₃ → Fe₂O₃ + 3H₂O (&gt;200°C)</div><div><strong>Fe(OH)₂ بمعزل عن الهواء:</strong> Fe(OH)₂ → FeO + H₂O</div><div><strong>القاعدة الذهبية:</strong> تسخين مركب حديد II في الهواء يعطي Fe₂O₃؛ وبمعزل عنه يعطي FeO (ما عدا FeSO₄).</div>',
+        alal: 'علل: تسخين Fe(OH)₂ في الهواء يعطي Fe₂O₃ الأحمر؟ لأن FeO الناتج يتأكسد سريعًا بأكسجين الهواء الساخن.',
+        actionLabel: 'إشعال موقد بنسن (&gt;200°C)', actionType: 'igniteBurner'
+      },
+      salts: {
+        title: 'أملاح الحديد II و III (+ NaOH)',
+        sub: 'العمود الأوسط-الأيمن • ترسيب وتحلل حراري استثنائي',
+        eq: '<div><strong>+ NaOH:</strong> Fe²⁺ (أخضر) → Fe(OH)₂ (أبيض مخضر) | Fe³⁺ (أصفر) → Fe(OH)₃ (بني محمر)</div><div><strong>أكسالات الحديد II:</strong> (COO)₂Fe → FeO + CO + CO₂ (بمعزل عن الهواء)</div><div><strong>استثناء FeSO₄:</strong> 2FeSO₄ → Fe₂O₃ + SO₂↑ + SO₃↑</div>',
+        alal: 'علل: انحلال FeSO₄ بالحرارة يعطي Fe₂O₃ وغازَي SO₂ و SO₃؟ لأن SO₃ عامل مؤكسد قوي يؤكسد الحديد II إلى III.',
+        actionLabel: 'إضافة قطارة + NaOH الآن', actionType: 'dropNaOH'
+      },
+      oxides: {
+        title: 'أكاسيد الحديد (FeO, Fe₂O₃, Fe₃O₄)',
+        sub: 'العمود الأيمن • المغناطيسية والاختزال المشروط بالحرارة',
+        eq: '<div><strong>اختزال الهيماتيت:</strong> 230–300°C → Fe₃O₄ | 400–700°C → FeO | &gt;700°C → Fe</div><div><strong>الأكسدة:</strong> 2FeO + ½O₂ → Fe₂O₃ | 2Fe₃O₄ + ½O₂ → 3Fe₂O₃</div><div><strong>التعادل:</strong> FeO + H₂SO₄ (dil) → FeSO₄ + H₂O</div>',
+        alal: 'علل: ينجذب Fe₃O₄ فقط نحو المغناطيس؟ لأنه أكسيد الحديد المغناطيسي (Magnetite) ذو خواص فيرومغناطيسية.',
+        actionLabel: 'تقريب المغناطيس لاختبار Fe₃O₄', actionType: 'attractMagnet'
+      }
+    };
+
+    const roundRect = (ctx, x, y, w, h, r) => {
+      ctx.beginPath(); ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r);
+      ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath();
+    };
+    const makeLabel = (text, border, scale = 0.2) => {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+      const ctx = c.getContext('2d'); ctx.fillStyle = 'rgba(10,16,30,.88)'; ctx.strokeStyle = border; ctx.lineWidth = 5;
+      roundRect(ctx, 10, 14, 492, 100, 22); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 32px Cairo, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl';
+      ctx.fillText(text, 256, 66);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+      sp.scale.set(scale * 2.4, scale * 0.62, 1); return sp;
+    };
+
+    const interactiveMeshes = [], stationRefs = {};
+    const animState = { furnaceHeat: 0, burnerOn: false, naohProgress: 0, magnetActive: false, time: 0 };
+
+    function buildKingdomRoot() {
+      const root = new THREE.Group();
+      root.add(new THREE.AmbientLight(0xdbeafe, 0.72));
+      const dir = new THREE.DirectionalLight(0xfff7ed, 2.1);
+      dir.position.set(0.6, 1.4, 1.1); dir.castShadow = true; dir.shadow.mapSize.set(1024, 1024); dir.shadow.bias = -0.0005; root.add(dir);
+      const rim = new THREE.DirectionalLight(0x38bdf8, 0.65); rim.position.set(-0.9, 0.8, -0.6); root.add(rim);
+      const catcher = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 1.28), new THREE.ShadowMaterial({ opacity: 0.34 }));
+      catcher.rotation.x = -Math.PI / 2; catcher.receiveShadow = true; root.add(catcher);
+      const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1.78, 1.22)), new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.38 }));
+      frame.rotation.x = -Math.PI / 2; frame.position.y = 0.002; root.add(frame);
+
+      const fGroup = new THREE.Group(); fGroup.position.set(-0.64, 0, 0);
+      const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 0.44, 24, 1, true, 0, Math.PI * 1.45), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.78, roughness: 0.32, side: THREE.DoubleSide }));
+      shell.position.y = 0.22; shell.castShadow = true; fGroup.add(shell);
+      const coreMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0xff4500, emissiveIntensity: 0.55, roughness: 0.4 });
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.115, 0.36, 16), coreMat); core.position.y = 0.21; fGroup.add(core);
+      const molten = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.04, 20), new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf97316, emissiveIntensity: 1.2 })); molten.position.y = 0.03; fGroup.add(molten);
+      const l1 = makeLabel('230°C • Fe₂O₃ + CO', '#fb923c', 0.18); l1.position.set(0, 0.54, 0);
+      const l2 = makeLabel('HNO₃ Passivity • Cl₂→FeCl₃', '#f59e0b', 0.18); l2.position.set(0, -0.11, 0.14);
+      fGroup.add(l1, l2);
+      fGroup.traverse(o => { if (o.isMesh) { o.userData.station = 'furnaces'; interactiveMeshes.push(o); } });
+      stationRefs.furnaces = { coreMat, molten }; root.add(fGroup);
+
+      const hGroup = new THREE.Group(); hGroup.position.set(-0.21, 0, 0.03);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.03, 20), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.35 })); base.position.y = 0.015; base.castShadow = true;
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.16, 14), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.25 })); tube.position.y = 0.1; tube.castShadow = true;
+      const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 });
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.12, 14), flameMat); flame.position.y = 0.23;
+      const sample = new THREE.Mesh(new THREE.SphereGeometry(0.055, 18, 18), new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.55 })); sample.position.set(0, 0.34, 0); sample.castShadow = true;
+      const hLbl = makeLabel('>200°C • القواعد الذهبية', '#38bdf8', 0.17); hLbl.position.set(0, 0.48, 0);
+      hGroup.add(base, tube, flame, sample, hLbl);
+      hGroup.traverse(o => { if (o.isMesh) { o.userData.station = 'hydroxides'; interactiveMeshes.push(o); } });
+      stationRefs.hydroxides = { flame, sample }; root.add(hGroup);
+      const sGroup = new THREE.Group(); sGroup.position.set(0.22, 0, -0.02);
+      const rack = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, 0.09), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 })); rack.position.y = 0.015; rack.castShadow = true;
+      const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, transmission: 0.6, transparent: true, opacity: 0.45, roughness: 0.12 });
+      const t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.25, 16), glassMat); t1.position.set(-0.06, 0.14, 0);
+      const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.25, 16), glassMat); t2.position.set(0.06, 0.14, 0);
+      const liq1Mat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.25 });
+      const liq2Mat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.25 });
+      const lq1 = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.15, 14), liq1Mat); lq1.position.set(-0.06, 0.1, 0);
+      const lq2 = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.15, 14), liq2Mat); lq2.position.set(0.06, 0.1, 0);
+      const dropper = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.006, 0.13, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.4 })); dropper.position.set(0, 0.36, 0);
+      const sLbl = makeLabel('+ NaOH • Fe(OH)₂ / Fe(OH)₃', '#10b981', 0.18); sLbl.position.set(0, 0.5, 0);
+      sGroup.add(rack, t1, t2, lq1, lq2, dropper, sLbl);
+      sGroup.traverse(o => { if (o.isMesh) { o.userData.station = 'salts'; interactiveMeshes.push(o); } });
+      stationRefs.salts = { liq1Mat, liq2Mat, dropper }; root.add(sGroup);
+
+      const oGroup = new THREE.Group(); oGroup.position.set(0.65, 0, 0);
+      const feo = new THREE.Mesh(new THREE.DodecahedronGeometry(0.062, 0), new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.72 })); feo.position.set(-0.11, 0.062, 0.06); feo.castShadow = true;
+      const fe3o4 = new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 0), new THREE.MeshStandardMaterial({ color: 0x09090b, metalness: 0.72, roughness: 0.28 })); fe3o4.position.set(0, 0.068, -0.02); fe3o4.castShadow = true;
+      const fe2o3 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.065, 1), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.58 })); fe2o3.position.set(0.11, 0.065, 0.06); fe2o3.castShadow = true;
+      const magnet = new THREE.Group();
+      const nHalf = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.045, 0.045), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 })); nHalf.position.x = -0.06;
+      const sHalf = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.045, 0.045), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35 })); sHalf.position.x = 0.06;
+      magnet.add(nHalf, sHalf); magnet.position.set(0, 0.26, 0.14); magnet.castShadow = true;
+      const oLbl = makeLabel('Fe₃O₄ ينجذب للمغناطيس', '#ef4444', 0.18); oLbl.position.set(0, 0.45, 0);
+      oGroup.add(feo, fe3o4, fe2o3, magnet, oLbl);
+      oGroup.traverse(o => { if (o.isMesh) { o.userData.station = 'oxides'; interactiveMeshes.push(o); } });
+      stationRefs.oxides = { fe3o4, magnet }; root.add(oGroup);
+      return root;
+    }
+
+    const card = document.getElementById('card'), actBox = document.getElementById('c-actions');
+    const triggerAction = (t) => {
+      if (t === 'heatFurnace') animState.furnaceHeat = 1;
+      if (t === 'igniteBurner') animState.burnerOn = !animState.burnerOn;
+      if (t === 'dropNaOH') animState.naohProgress = 1;
+      if (t === 'attractMagnet') animState.magnetActive = !animState.magnetActive;
+    };
+    const openCard = (k) => {
+      const d = STATIONS[k]; if (!d) return;
+      document.getElementById('c-title').textContent = d.title;
+      document.getElementById('c-sub').textContent = d.sub;
+      document.getElementById('c-eq').innerHTML = d.eq;
+      document.getElementById('c-alal').textContent = d.alal;
+      actBox.innerHTML = '';
+      const b = document.createElement('button'); b.className = 'act'; b.innerHTML = d.actionLabel; b.onclick = () => triggerAction(d.actionType); actBox.appendChild(b);
+      card.classList.add('open');
+      document.querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p.dataset.station === k));
+    };
+    document.getElementById('c-close').onclick = () => card.classList.remove('open');
+    document.querySelectorAll('.pill').forEach(p => p.onclick = () => { triggerAction(STATIONS[p.dataset.station].actionType); openCard(p.dataset.station); });
+    const mindar = new MindARThree({ container: document.getElementById('ar-container'), imageTargetSrc: './targets.mind', maxTrack: 1, uiScanning: 'no', uiLoading: 'no' });
+    const { renderer, scene, camera } = mindar;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
+
+    const anchor = mindar.addAnchor(0);
+    anchor.group.add(buildKingdomRoot());
+
+    const demo = buildKingdomRoot(); demo.visible = false; demo.position.set(0, -0.05, -1.65); demo.scale.setScalar(0.75); scene.add(demo);
+    const dot = document.getElementById('dot'), badge = document.getElementById('badge'), reticle = document.getElementById('reticle');
+    anchor.onTargetFound = () => { dot.classList.add('found'); badge.textContent = 'تم التثبيت على الورقة'; reticle.classList.add('hidden'); demo.visible = false; };
+    anchor.onTargetLost = () => { dot.classList.remove('found'); badge.textContent = 'جاري المسح'; if (!demo.visible) reticle.classList.remove('hidden'); };
+    document.getElementById('demo-btn').onclick = () => { demo.visible = !demo.visible; reticle.classList.toggle('hidden', demo.visible); dot.classList.toggle('found', demo.visible); badge.textContent = demo.visible ? 'وضع معاينة الورقة' : 'جاري المسح'; };
+
+    const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('#card, .hud-top, .dock')) return;
+      const r = renderer.domElement.getBoundingClientRect();
+      ptr.x = ((e.clientX - r.left) / r.width) * 2 - 1; ptr.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(ptr, camera);
+      const hit = ray.intersectObjects(interactiveMeshes, false)[0];
+      if (hit?.object.userData.station) { triggerAction(STATIONS[hit.object.userData.station].actionType); openCard(hit.object.userData.station); }
+    });
+
+    const clock = new THREE.Clock();
+    renderer.setAnimationLoop(() => {
+      const dt = clock.getDelta(); animState.time += dt;
+      animState.furnaceHeat = Math.max(0, animState.furnaceHeat - dt * 0.25);
+      stationRefs.furnaces.coreMat.emissiveIntensity = 0.55 + animState.furnaceHeat * 1.45;
+      stationRefs.furnaces.molten.scale.setScalar(1 + Math.sin(animState.time * 6) * 0.05 + animState.furnaceHeat * 0.12);
+      const fScale = animState.burnerOn ? 1.45 + Math.sin(animState.time * 22) * 0.14 : 0.85 + Math.sin(animState.time * 10) * 0.06;
+      stationRefs.hydroxides.flame.scale.set(1, fScale, 1);
+      stationRefs.hydroxides.sample.material.color.setHex(animState.burnerOn ? 0xdc2626 : 0x7f1d1d);
+      if (animState.naohProgress > 0) {
+        stationRefs.salts.dropper.position.y = 0.31 + Math.sin(animState.time * 10) * 0.025;
+        stationRefs.salts.liq1Mat.color.lerp(new THREE.Color(0x86efac), dt * 2.5);
+        stationRefs.salts.liq2Mat.color.lerp(new THREE.Color(0x7c2d12), dt * 2.5);
+      }
+      const tz = animState.magnetActive ? 0.04 : 0.16;
+      stationRefs.oxides.magnet.position.z += (tz - stationRefs.oxides.magnet.position.z) * dt * 4;
+      stationRefs.oxides.fe3o4.position.z += ((animState.magnetActive ? 0.01 : -0.02) - stationRefs.oxides.fe3o4.position.z) * dt * 4;
+      stationRefs.oxides.fe3o4.rotation.y += dt * (animState.magnetActive ? 3.5 : 0.5);
+      renderer.render(scene, camera);
+    });
+
+    mindar.start().catch(() => {
+      const b = document.getElementById('banner'); b.style.display = 'block';
+      b.textContent = 'تعذر تشغيل الكاميرا أو ملف targets.mind — استخدم زر «تثبيت الورقة».';
+    });
+  </script>
+</body>
+</html>
